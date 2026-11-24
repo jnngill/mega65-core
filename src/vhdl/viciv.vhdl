@@ -988,6 +988,12 @@ architecture Behavioral of viciv is
   -- Palette RAM access via fastio port
   signal palette_we : std_logic_vector(3 downto 0) := (others => '0');
   signal palette_fastio_address : std_logic_vector(9 downto 0) := std_logic_vector(to_unsigned(0,9+1));
+  -- Palette address for CPU reads, computed combinationally in the register
+  -- read logic and kept apart from the registered write address, so that no
+  -- signal is driven from both clocked and combinational code.
+  signal palette_fastio_raddr : std_logic_vector(9 downto 0) := (others => '0');
+  signal palette_fastio_raddr_valid : std_logic := '0';
+  signal palette_fastio_addr_mux : std_logic_vector(9 downto 0);
   signal palette_fastio_rdata : std_logic_vector(31 downto 0) := std_logic_vector(to_unsigned(0,31+1));
 
   -- Palette RAM access for video controller
@@ -1143,7 +1149,7 @@ begin
       clka => cpuclock,
       ena => '1',
       wea => palette_we,
-      addra => palette_fastio_address,
+      addra => palette_fastio_addr_mux,
       dina(31 downto 24) => fastio_wdata,
       dina(23 downto 16) => fastio_wdata,
       dina(15 downto 8) => fastio_wdata,
@@ -1162,7 +1168,7 @@ begin
       clka => cpuclock,
       ena => '1',
       wea => palette_we,
-      addra => palette_fastio_address,
+      addra => palette_fastio_addr_mux,
       dina(31 downto 24) => fastio_wdata,
       dina(23 downto 16) => fastio_wdata,
       dina(15 downto 8) => fastio_wdata,
@@ -1175,6 +1181,9 @@ begin
       doutb => alias_palette_rdata
       );
 
+
+  palette_fastio_addr_mux <= palette_fastio_raddr when palette_fastio_raddr_valid='1'
+                             else palette_fastio_address;
 
   charrom1 : entity work.charrom
     port map (Clk => pixelclock,
@@ -1621,6 +1630,8 @@ begin
     dat_offset <= dat_bitplane_offset;
     dat_bitplane_addresses <= bitplane_addresses;
 
+    palette_fastio_raddr_valid <= '0';
+    palette_fastio_raddr <= (others => '0');
     if true then
       -- Calculate register number asynchronously
       register_number := x"FFF";
@@ -2076,17 +2087,20 @@ begin
         elsif register_number>=256 and register_number<512 then
           -- red palette
           report "Outputting RED palette read value $" & to_hstring(palette_fastio_rdata(31 downto 24));
-          palette_fastio_address <= palette_bank_fastio & std_logic_vector(register_number(7 downto 0));
+          palette_fastio_raddr <= palette_bank_fastio & std_logic_vector(register_number(7 downto 0));
+          palette_fastio_raddr_valid <= '1';
           fastio_rdata <= palette_fastio_rdata(31 downto 24);
         elsif register_number>=512 and register_number<768 then
           -- green palette
           report "Outputting GREEN palette read value $" & to_hstring(palette_fastio_rdata(23 downto 16));
-          palette_fastio_address <= palette_bank_fastio & std_logic_vector(register_number(7 downto 0));
+          palette_fastio_raddr <= palette_bank_fastio & std_logic_vector(register_number(7 downto 0));
+          palette_fastio_raddr_valid <= '1';
           fastio_rdata <= palette_fastio_rdata(23 downto 16);
         elsif register_number>=768 and register_number<1024 then
           -- blue palette
           report "Outputting BLUE palette read value $" & to_hstring(palette_fastio_rdata(15 downto 8));
-          palette_fastio_address <= palette_bank_fastio & std_logic_vector(register_number(7 downto 0));
+          palette_fastio_raddr <= palette_bank_fastio & std_logic_vector(register_number(7 downto 0));
+          palette_fastio_raddr_valid <= '1';
           fastio_rdata <= palette_fastio_rdata(15 downto 8);
         else
           fastio_rdata <= (others => 'Z');
