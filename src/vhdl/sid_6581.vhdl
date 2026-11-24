@@ -220,6 +220,21 @@ architecture Behavioral of sid6581 is
   
 -------------------------------------------------------------------------------
   
+  -- Verilog module: instantiated as a component (see slow_devices.vhdl).
+  component sid_voice_8580 is
+    port (
+      cpuclock, clock, ce_1m, reset : in std_logic;
+      freq_lo, freq_hi, pw_lo, pw_hi : in unsigned(7 downto 0);
+      control, att_dec, sus_rel : in unsigned(7 downto 0);
+      osc_msb_in : in std_logic;
+      st_out, p_t_out, ps_out, pst_out : in unsigned(7 downto 0);
+      sawtooth, supersawtooth, triangle : out unsigned(11 downto 0);
+      osc_msb_out : out std_logic;
+      signal_out : out unsigned(11 downto 0);
+      osc_out, env_out : out unsigned(7 downto 0)
+      );
+  end component;
+
 begin
   
   sid_tables0: entity work.sid_tables
@@ -290,7 +305,7 @@ begin
       voice					=> voice_3
       );
   
-  sid_voice_8580_1: entity work.sid_voice_8580
+  sid_voice_8580_1: sid_voice_8580
     port map(
       cpuclock => cpuclock,
       clock                           => cpuclock,
@@ -316,7 +331,7 @@ begin
       signal_out					=> voice_1_8580
       );
   
-  sid_voice_8580_2: entity work.sid_voice_8580
+  sid_voice_8580_2: sid_voice_8580
     port map(
       cpuclock => cpuclock,
       clock                           => cpuclock,
@@ -342,7 +357,7 @@ begin
       signal_out					=> voice_2_8580
       );
   
-  sid_voice_8580_3: entity work.sid_voice_8580
+  sid_voice_8580_3: sid_voice_8580
     port map(
       cpuclock => cpuclock,
       clock                           => cpuclock,

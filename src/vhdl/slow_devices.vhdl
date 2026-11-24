@@ -181,9 +181,12 @@ architecture behavioural of slow_devices is
 
 
 
+
 begin
 
-  opl2fm0: entity work.opl2
+  -- Component instantiation: Intel Quartus cannot instantiate Verilog
+  -- modules from VHDL with direct entity instantiation.
+  opl2fm0: opl2
     port map (
       clk => cpuclock,
       reset => reset_inverted,
