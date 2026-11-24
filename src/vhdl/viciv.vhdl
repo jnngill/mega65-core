@@ -2490,7 +2490,11 @@ begin
           -- @IO:C64 $D02D VIC-II:SPR6COL @SPRNCOL
           -- @IO:C64 $D02E VIC-II:SPR7COL @SPRNCOL
           if register_bank=x"D0" then
-            sprite_colours(safe_to_integer(register_number)-39)(3 downto 0) <= unsigned(fastio_wdata(3 downto 0));
+            -- Whole-element assignment: Intel Quartus mis-sizes a slice of an
+            -- element selected by a computed index.
+            sprite_colours(safe_to_integer(register_number)-39)
+              <= sprite_colours(safe_to_integer(register_number)-39)(7 downto 4)
+                 & unsigned(fastio_wdata(3 downto 0));
           else
             sprite_colours(safe_to_integer(register_number)-39) <= unsigned(fastio_wdata);
           end if;
