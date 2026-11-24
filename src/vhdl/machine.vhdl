@@ -56,7 +56,19 @@ entity machine is
   generic (cpu_frequency : integer;
            hyper_installed : boolean := false;
            target : mega65_target_t;
-           num_eth_rx_buffers : integer := 4
+           num_eth_rx_buffers : integer := 4;
+           -- Optional blocks, for FPGA boards with fewer resources.
+           -- with_monitor: UART monitor (serial debugger, m65 tool, matrix
+           -- mode console). with_overlays: matrix mode compositor and the
+           -- on-screen (visual) keyboard.
+           with_monitor : boolean := true;
+           with_overlays : boolean := true;
+           -- Passed to iomapper/sdcardio: buffered UART, touch panel
+           -- controller, and the read/write logic for a real floppy drive
+           -- (the F011 with disk images on the SD card is always present).
+           with_buffered_uart : boolean := true;
+           with_touch : boolean := true;
+           with_real_floppy : boolean := true
            );
   Port ( pixelclock : in STD_LOGIC;
          cpuclock : in std_logic;
@@ -1475,6 +1487,7 @@ begin
       );
 
 
+  overlays0: if with_overlays generate
   matrix_compositor0 : entity work.matrix_rain_compositor port map(
     clk => uartclock,
     pixelclock => pixelclock,
@@ -1573,7 +1586,15 @@ begin
       matrix_rdata => matrix_rdata
 
     );
+  end generate;
 
+  no_overlays0: if not with_overlays generate
+    vgared_osk <= vgared_viciv;
+    vgagreen_osk <= vgagreen_viciv;
+    vgablue_osk <= vgablue_viciv;
+    pixel_strobe_osk <= pixel_strobe_viciv;
+    terminal_emulator_ready <= '1';
+  end generate;
 
 
   mouse0: entity work.mouse_input
@@ -1628,7 +1649,10 @@ begin
   iomapper0: entity work.iomapper
     generic map ( target => target,
                   cpu_frequency => cpu_frequency,
-                  num_eth_rx_buffers => num_eth_rx_buffers
+                  num_eth_rx_buffers => num_eth_rx_buffers,
+                  with_buffered_uart => with_buffered_uart,
+                  with_touch => with_touch,
+                  with_real_floppy => with_real_floppy
 )
     port map (
       cpuclock => cpuclock,
@@ -2011,6 +2035,7 @@ begin
   -----------------------------------------------------------------------------
   -- UART interface for monitor debugging and loading data
   -----------------------------------------------------------------------------
+  monitor_gen: if with_monitor generate
   monitor0 : uart_monitor port map (
     reset => reset_combined,
     reset_out => reset_monitor_drive,
@@ -2090,6 +2115,32 @@ begin
     monitor_mem_stage_trace_mode => monitor_mem_stage_trace_mode,
     monitor_mem_trace_toggle => monitor_mem_trace_toggle
     );
+  end generate;
+
+  no_monitor_gen: if not with_monitor generate
+    reset_monitor_drive <= '1';
+    monitor_hyper_trap <= '1';
+    uart_txd_sig <= '1';
+    bit_rate_divisor <= (others => '0');
+    secure_mode_from_monitor <= '0';
+    clear_matrix_mode_toggle <= '0';
+    monitor_char_out <= (others => '0');
+    monitor_char_out_valid <= '0';
+    key_scancode <= (others => '0');
+    key_scancode_toggle <= '0';
+    monitor_watch <= x"7FFFFFF";
+    monitor_char_busy <= '0';
+    monitor_mem_address <= (others => '0');
+    monitor_mem_wdata <= (others => '0');
+    monitor_mem_attention_request <= '0';
+    monitor_mem_read <= '0';
+    monitor_mem_write <= '0';
+    monitor_mem_setpc <= '0';
+    monitor_irq_inhibit <= '0';
+    monitor_mem_stage_trace_mode <= '0';
+    monitor_mem_trace_mode <= '0';
+    monitor_mem_trace_toggle <= '0';
+  end generate;
 
   process (cpuclock) is
   begin

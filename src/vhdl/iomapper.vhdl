@@ -9,7 +9,10 @@ use work.cputypes.all;
 entity iomapper is
   generic ( target : mega65_target_t;
             cpu_frequency : integer;
-            num_eth_rx_buffers : integer := 4
+            num_eth_rx_buffers : integer := 4;
+            with_buffered_uart : boolean := true;
+            with_touch : boolean := true;
+            with_real_floppy : boolean := true
              );
   port (cpuclock : in std_logic;
         clock200mhz : in std_logic;
@@ -1246,6 +1249,7 @@ begin
         );
   end generate;
 
+  buart0: if with_buffered_uart generate
   buffered_uart0 : entity work.buffereduart port map (
     clock => cpuclock,
     reset => reset,
@@ -1265,6 +1269,11 @@ begin
     std_logic_vector(fastio_rdata) => data_o,
     fastio_wdata => unsigned(data_i)
     );
+  end generate;
+  no_buart0: if not with_buffered_uart generate
+    uart_irq <= '1';
+    buffereduart_tx <= (others => '1');
+  end generate;
 
   audio0: entity work.audio_complex
     generic map ( clock_frequency => cpu_frequency )
@@ -1567,7 +1576,9 @@ begin
   sdcard0 : entity work.sdcardio
     generic map (
       cpu_frequency => cpu_frequency,
-      target => target )
+      target => target,
+      with_touch => with_touch,
+      with_real_floppy => with_real_floppy )
     port map (
     pixelclk => pixelclk,
     clock => cpuclock,

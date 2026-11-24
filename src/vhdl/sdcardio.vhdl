@@ -56,7 +56,9 @@ use work.cputypes.all;
 entity sdcardio is
   generic (
     target : mega65_target_t;
-    cpu_frequency : integer
+    cpu_frequency : integer;
+    with_touch : boolean := true;
+    with_real_floppy : boolean := true
     );
   port (
     clock : in std_logic;
@@ -719,6 +721,7 @@ begin  -- behavioural
                  boot_address => flash_boot_address);
   end generate;
 
+  touch_gen: if with_touch generate
   touch0: entity work.touch
     generic map ( clock_frequency => cpu_frequency)
     port map (
@@ -756,6 +759,7 @@ begin  -- behavioural
       x2 => touch_x2,
       y2 => touch_y2
       );
+  end generate;
 
   i2c0: entity work.i2c_master
     generic map ( input_clk => cpu_frequency )
@@ -861,6 +865,7 @@ begin  -- behavioural
       qspi_clock      => qspi_clock
     );
 
+  floppy_write_gen: if with_real_floppy generate
   rawencoder0: entity work.raw_bits_to_gaps port map (
     clock40mhz => clock,
     enabled => raw_encoding,
@@ -908,6 +913,7 @@ begin  -- behavioural
     byte_in => fw_byte_in,
     clock_byte_in => f011_reg_clock
     );
+  end generate;
 
   crc0: entity work.crc1581
     generic map ( id => 1 )
@@ -921,6 +927,7 @@ begin  -- behavioural
     crc_value => crc_value
     );
 
+  floppy_read_gen: if with_real_floppy generate
   -- Reader for real floppy drive: single rate
   -- Track info blocks are written in either DD or HD speed.
   -- so we have fixed decoders for both.  The DD speed one also
@@ -1031,6 +1038,7 @@ begin  -- behavioural
     crc_error => fdc_crc_error_2x,
     sector_end => fdc_sector_end_2x
     );
+  end generate;
 
   -- XXX also implement F011 floppy controller emulation.
   process (clock,fastio_addr,fastio_wdata,sector_buffer_mapped,sdio_busy,
