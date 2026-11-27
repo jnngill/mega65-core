@@ -111,6 +111,14 @@ entity iomapper is
         w : in std_logic;
         data_i : in std_logic_vector(7 downto 0);
         data_o : out std_logic_vector(7 downto 0) := (others => 'Z');
+
+        -- External real-time clock for boards without an I2C RTC (e.g.
+        -- MiSTer). When rtc_valid = '1' it is read at $FFD7110-$FFD7117 in
+        -- the R3/R4 layout. Values are BCD: seconds, minutes, hours (24h),
+        -- day of month, month, year-2000, day of week (0-6).
+        rtc_valid : in std_logic := '0';
+        rtc_bcd : in unsigned(55 downto 0) := (others => '0');
+        model_id_override : in unsigned(7 downto 0) := x"00";
         hyppo_rdata : out std_logic_vector(7 downto 0);
         sector_buffer_mapped : out std_logic;
 
@@ -968,6 +976,7 @@ begin
 
       board_major => board_major_int,
       board_minor => board_minor_int,
+      model_id_override => model_id_override,
 
       key_debug => key_debug,
       widget_disable => widget_disable,
@@ -1351,6 +1360,24 @@ begin
   ----------------------------------------------------------------------------------
   -- Grove I2C bus. Currently only used for allowing an external RTC
   ----------------------------------------------------------------------------------
+  -- External RTC (see the rtc_valid port)
+  external_rtc: process (rtc_valid, rtc_bcd, r, address)
+  begin
+    data_o <= (others => 'Z');
+    if rtc_valid = '1' and r = '1' and address(19 downto 4) = x"D711" then
+      case address(3 downto 0) is
+        when x"0" => data_o <= std_logic_vector(rtc_bcd(7 downto 0));
+        when x"1" => data_o <= std_logic_vector(rtc_bcd(15 downto 8));
+        when x"2" => data_o <= '1' & std_logic_vector(rtc_bcd(22 downto 16));
+        when x"3" => data_o <= std_logic_vector(rtc_bcd(31 downto 24));
+        when x"4" => data_o <= std_logic_vector(rtc_bcd(39 downto 32));
+        when x"5" => data_o <= std_logic_vector(rtc_bcd(47 downto 40));
+        when x"6" => data_o <= std_logic_vector(rtc_bcd(55 downto 48));
+        when others => data_o <= x"00";
+      end case;
+    end if;
+  end process;
+
   i2c_grove:
   if target = mega65r3 or target = mega65r4 or target = mega65r5 or target = mega65r6 generate
     grove0: entity work.grove_i2c

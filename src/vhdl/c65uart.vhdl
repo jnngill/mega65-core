@@ -32,6 +32,9 @@ entity c65uart is
 
     board_major : in unsigned(3 downto 0);
     board_minor : in unsigned(3 downto 0);
+    -- Non-zero: value returned by $D629 instead of the target's model ID
+    -- (used by boards that emulate the RTC of a MEGA65, e.g. MiSTer)
+    model_id_override : in unsigned(7 downto 0) := x"00";
     
     ---------------------------------------------------------------------------
     -- fast IO port (clocked at core clock). 1MB address space
@@ -864,7 +867,11 @@ begin  -- behavioural
               fastio_rdata(7 downto 4) <= "0000";
               fastio_rdata(3 downto 0) <= board_major;
             when others =>
-              fastio_rdata <= target_id;
+              if model_id_override /= x"00" then
+                fastio_rdata <= model_id_override;
+              else
+                fastio_rdata <= target_id;
+              end if;
           end case;
 
         -- @IO:GS $D62A KBD:FWDATEL LSB of keyboard firmware date stamp (days since 1 Jan 2020)

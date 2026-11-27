@@ -437,6 +437,10 @@ entity machine is
          -- Debug interfaces on Nexys4 board
          ----------------------------------------------------------------------
          led : out std_logic_vector(15 downto 0) := (others => '0');
+         -- External RTC and model ID override (see iomapper)
+         rtc_valid : in std_logic := '0';
+         rtc_bcd : in unsigned(55 downto 0) := (others => '0');
+         model_id_override : in unsigned(7 downto 0) := x"00";
          dipsw : in std_logic_vector(4 downto 0) := (others => '0');
          sw : in std_logic_vector(15 downto 0);
          btn : in std_logic_vector(4 downto 0);
@@ -1655,6 +1659,10 @@ begin
                   with_real_floppy => with_real_floppy
 )
     port map (
+      rtc_valid => rtc_valid,
+      rtc_bcd => rtc_bcd,
+      model_id_override => model_id_override,
+
       cpuclock => cpuclock,
       clock200mhz => clock200,
       cpuspeed => cpuspeed,
