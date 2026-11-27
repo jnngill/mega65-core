@@ -116,6 +116,11 @@ entity iomapper is
         -- MiSTer). When rtc_valid = '1' it is read at $FFD7110-$FFD7117 in
         -- the R3/R4 layout. Values are BCD: seconds, minutes, hours (24h),
         -- day of month, month, year-2000, day of week (0-6).
+        -- External disk image for F011 drive 0 (see sdcardio)
+        ext_disk0_mounted : in std_logic := '0';
+        ext_disk0_sector : in unsigned(31 downto 0) := (others => '0');
+        ext_disk0_write_protected : in std_logic := '0';
+
         rtc_valid : in std_logic := '0';
         rtc_bcd : in unsigned(55 downto 0) := (others => '0');
         model_id_override : in unsigned(7 downto 0) := x"00";
@@ -1607,6 +1612,9 @@ begin
       with_touch => with_touch,
       with_real_floppy => with_real_floppy )
     port map (
+      ext_disk0_mounted => ext_disk0_mounted,
+      ext_disk0_sector => ext_disk0_sector,
+      ext_disk0_write_protected => ext_disk0_write_protected,
     pixelclk => pixelclk,
     clock => cpuclock,
     reset => reset,

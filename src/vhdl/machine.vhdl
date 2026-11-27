@@ -68,7 +68,9 @@ entity machine is
            -- (the F011 with disk images on the SD card is always present).
            with_buffered_uart : boolean := true;
            with_touch : boolean := true;
-           with_real_floppy : boolean := true
+           with_real_floppy : boolean := true;
+           -- Power-on value of the CPU attic RAM line cache ($D7FE.2)
+           slow_cache_default : std_logic := '1'
            );
   Port ( pixelclock : in STD_LOGIC;
          cpuclock : in std_logic;
@@ -438,6 +440,11 @@ entity machine is
          ----------------------------------------------------------------------
          led : out std_logic_vector(15 downto 0) := (others => '0');
          -- External RTC and model ID override (see iomapper)
+         -- External disk image for F011 drive 0 (see sdcardio)
+         ext_disk0_mounted : in std_logic := '0';
+         ext_disk0_sector : in unsigned(31 downto 0) := (others => '0');
+         ext_disk0_write_protected : in std_logic := '0';
+
          rtc_valid : in std_logic := '0';
          rtc_bcd : in unsigned(55 downto 0) := (others => '0');
          model_id_override : in unsigned(7 downto 0) := x"00";
@@ -1130,7 +1137,8 @@ begin
   end process;
 
   cpu0: entity work.gs4510
-    generic map(target => target)
+    generic map(target => target,
+                slow_cache_default => slow_cache_default)
     port map(
       phi_1mhz => phi_1mhz,
       phi_2mhz => phi_2mhz,
@@ -1659,6 +1667,9 @@ begin
                   with_real_floppy => with_real_floppy
 )
     port map (
+      ext_disk0_mounted => ext_disk0_mounted,
+      ext_disk0_sector => ext_disk0_sector,
+      ext_disk0_write_protected => ext_disk0_write_protected,
       rtc_valid => rtc_valid,
       rtc_bcd => rtc_bcd,
       model_id_override => model_id_override,

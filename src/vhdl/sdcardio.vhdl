@@ -211,7 +211,18 @@ entity sdcardio is
     QspiDB_in : in unsigned(3 downto 0);
     qspidb_oe : out std_logic := '0';
     QspiCSn : out std_logic := '1';
-    qspi_clock : out std_logic := '1'
+    qspi_clock : out std_logic := '1';
+
+    ----------------------------------------------------------------------
+    -- External disk image for drive 0 (e.g. a D81 mounted from the MiSTer
+    -- menu), behaving like a disk in the physical drive: while it is
+    -- mounted, drive 0 reads and writes ext_disk0_sector + (sector offset)
+    -- on the SD card bus, whatever image hyppo had mounted. Unmounting it
+    -- leaves drive 0 empty.
+    ----------------------------------------------------------------------
+    ext_disk0_mounted : in std_logic := '0';
+    ext_disk0_sector : in unsigned(31 downto 0) := (others => '0');
+    ext_disk0_write_protected : in std_logic := '0'
 
     );
 end sdcardio;
@@ -403,6 +414,7 @@ architecture behavioural of sdcardio is
   signal f011_disk2_present : std_logic := '0';
   signal f011_over_index : std_logic := '0';
   signal f011_disk_changed : std_logic := '0';
+  signal ext_disk0_mounted_last : std_logic := '0';
 
   signal f011_rsector_found : std_logic := '0';
   signal f011_wsector_found : std_logic := '0';
@@ -4499,6 +4511,27 @@ begin  -- behavioural
           end if;
 
       end case;
+
+      -- External disk image for drive 0 (see the ext_disk0_* ports). The
+      -- assignments are last in the process so they win over register
+      -- writes.
+      ext_disk0_mounted_last <= ext_disk0_mounted;
+      if ext_disk0_mounted /= ext_disk0_mounted_last then
+        latched_disk_change_event <= '1';
+        if ext_disk0_mounted = '0' then
+          diskimage1_enable <= '0';
+          f011_disk1_present <= '0';
+        end if;
+      end if;
+      if ext_disk0_mounted = '1' then
+        diskimage_sector <= ext_disk0_sector;
+        diskimage1_enable <= '1';
+        f011_disk1_present <= '1';
+        f011_disk1_write_protected <= ext_disk0_write_protected;
+        f011_mega_disk <= '0';
+        f011_d64_disk <= '0';
+        use_real_floppy0 <= '0';
+      end if;
 
     end if;
   end process;

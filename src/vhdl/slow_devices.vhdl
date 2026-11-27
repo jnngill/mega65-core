@@ -14,7 +14,11 @@ ENTITY slow_devices IS
     has_hyperram : std_logic := '0';
     has_c64_cartridge_port : std_logic := '0';
     has_fakecartridge : std_logic := '0';
-    target : mega65_target_t := mega65r1
+    target : mega65_target_t := mega65r1;
+    -- Cycles (pixelclock) to wait for an expansion RAM read before giving
+    -- up. Expansion RAM behind a slower or shared bus (e.g. the MiSTer DDR3)
+    -- needs more than the HyperRAM/SDRAM default.
+    expansionram_timeout : natural := 128
     );
   PORT (
     ------------------------------------------------------------------------
@@ -276,7 +280,7 @@ begin
     end function;
 
     -- TODO: better determine timeout at runtime, depending if hyperram is activated (mega65r4: switchable sdram/hyperram?)
-    constant expansionram_read_timeout_default : unsigned := cond_uint((target = mega65r4) or (target = mega65r5) or (target = mega65r6), to_unsigned(128,24), to_unsigned(128, 24));
+    constant expansionram_read_timeout_default : unsigned := to_unsigned(expansionram_timeout,24);
 
   begin
 

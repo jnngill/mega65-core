@@ -42,6 +42,10 @@ entity gs4510 is
 
     cpufrequency : integer := 40;
     chipram_size : integer := 393216;
+    -- Power-on value of $D7FE.2 (CPU reads of attic RAM straight from the
+    -- expansion RAM controller's cache line). Boards whose expansion RAM
+    -- controller is not coherent enough for it can start with it off.
+    slow_cache_default : std_logic := '1';
     target : mega65_target_t := mega65r2);
   port (
     mathclock : in std_logic;
@@ -561,7 +565,7 @@ architecture Behavioural of gs4510 is
   signal slow_access_data_ready : std_logic := '0';
 
   signal slow_prefetch_enable : std_logic := '0';
-  signal slow_cache_enable : std_logic := '1';
+  signal slow_cache_enable : std_logic := slow_cache_default;
   signal slow_cache_advance_enable : std_logic := '0';
   signal prev_cache_read : unsigned(2 downto 0) := "000";
   signal slowram_cache_line_inc_toggle_int : std_logic := '0';
