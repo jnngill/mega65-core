@@ -63,6 +63,9 @@ entity machine is
            -- on-screen (visual) keyboard.
            with_monitor : boolean := true;
            with_overlays : boolean := true;
+           -- With the overlays: also the matrix mode compositor (console
+           -- for the monitor). Without it only the on-screen keyboard.
+           with_matrix_mode : boolean := true;
            -- Passed to iomapper/sdcardio: buffered UART, touch panel
            -- controller, and the read/write logic for a real floppy drive
            -- (the F011 with disk images on the SD card is always present).
@@ -1508,6 +1511,7 @@ begin
 
 
   overlays0: if with_overlays generate
+  matrix0: if with_matrix_mode generate
   matrix_compositor0 : entity work.matrix_rain_compositor port map(
     clk => uartclock,
     pixelclock => pixelclock,
@@ -1545,6 +1549,13 @@ begin
     vgagreen_out => vgagreen_rain,
     vgablue_out => vgablue_rain
     );
+  end generate;
+  no_matrix0: if not with_matrix_mode generate
+    vgared_rain <= vgared_viciv;
+    vgagreen_rain <= vgagreen_viciv;
+    vgablue_rain <= vgablue_viciv;
+    terminal_emulator_ready <= '1';
+  end generate;
 
   visual_keyboard0 : entity work.visual_keyboard
     port map(
