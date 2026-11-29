@@ -433,6 +433,13 @@ begin  -- behavioural
         end if;
       end if;
 
+      -- MiSTer: a reset also hides the on-screen keyboard (it stayed on
+      -- after the keyboard test, as nothing else turns it off)
+      if reset = '0' then
+        portk_internal(7) <= '0';
+        portl_internal(7) <= '0';
+      end if;
+
       reg_data_rx_drive <= reg_data_rx;
 
       widget_disable <= not widget_enable_internal;
