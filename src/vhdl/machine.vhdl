@@ -222,6 +222,8 @@ entity machine is
          portb_charge_pins : out std_logic;
          keyleft : in std_logic;
          keyup : in std_logic;
+         -- ALT held from outside (utility menu on reset)
+         keyalt : in std_logic := '0';
          keyboard_column8 : out std_logic := '1';
          caps_lock_key : in std_logic;
          fa_left : in std_logic;
@@ -1873,6 +1875,7 @@ begin
       keyboard_column8_out => keyboard_column8,
       key_left => keyleft,
       key_up => keyup,
+      key_alt => keyalt,
 
       fa_fire => fa_fire,
       fa_up => fa_up_mout,

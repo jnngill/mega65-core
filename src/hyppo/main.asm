@@ -2039,8 +2039,11 @@ go64:
 ;;  should be entered.)
 
         ;; Prevent utility menu from being launched
-        lda #$4c
-        sta utility_menu
+        ;; (MiSTer: not done. The hypervisor is only reloaded when the core
+        ;; is loaded, and a reset is the closest thing to a power cycle, so
+        ;; ALT on any reset reaches the utility menu.)
+        ;; lda #$4c
+        ;; sta utility_menu
 
         ;; Prevent flash menu from being launched
         lda #$4c

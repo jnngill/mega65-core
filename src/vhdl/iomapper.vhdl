@@ -165,6 +165,8 @@ entity iomapper is
         keyboard_column8_out : out std_logic;
         key_left : in std_logic;
         key_up : in std_logic;
+        -- Board input: ALT held (e.g. to reach the utility menu on reset)
+        key_alt : in std_logic := '0';
 
         fa_left_drain_n : out std_logic;
         fa_right_drain_n : out std_logic;
@@ -550,6 +552,7 @@ architecture behavioral of iomapper is
   signal ascii_key : unsigned(7 downto 0) := x"00";
   signal petscii_key : unsigned(7 downto 0) := x"00";
   signal bucky_key : std_logic_vector(6 downto 0) := (others => '0');
+  signal bucky_key_kc : std_logic_vector(6 downto 0) := (others => '0');
   signal key_presenting : std_logic := '0';
   signal ascii_key_buffered : unsigned(7 downto 0) := x"00";
   signal petscii_key_buffered : unsigned(7 downto 0) := x"ff";
@@ -1154,9 +1157,10 @@ begin
     key_valid => key_valid,
     ascii_key => ascii_key,
     petscii_key => petscii_key,
-    bucky_key => bucky_key(6 downto 0)
+    bucky_key => bucky_key_kc
 
     );
+  bucky_key <= bucky_key_kc(6 downto 5) & (bucky_key_kc(4) or key_alt) & bucky_key_kc(3 downto 0);
   end block;
 
   multisid: entity work.multisid(rtl)
