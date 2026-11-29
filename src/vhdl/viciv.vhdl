@@ -59,6 +59,8 @@ entity viciv is
     );
   Port (
     all_pause : in std_logic;
+    -- Board override: no CRT scan-line emulation whatever $D054.5 says
+    palemu_disable : in std_logic := '0';
 
     hypervisor_mode : in std_logic;
 
@@ -3975,7 +3977,7 @@ begin
         vga_palin_blue <= vga_filtered_blue(9 downto 2);
       end if;
 
-      if pal_simulate='1' and reg_h1280 = '0' and (reg_v400 = '0' or (reg_v400 = '1' and raster_buffer_double_line = '1')) then
+      if pal_simulate='1' and palemu_disable='0' and reg_h1280 = '0' and (reg_v400 = '0' or (reg_v400 = '1' and raster_buffer_double_line = '1')) then
         vga_out_red <= vga_palout_red;
         vga_out_green <= vga_palout_green;
         vga_out_blue <= vga_palout_blue;

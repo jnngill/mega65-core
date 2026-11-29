@@ -450,6 +450,8 @@ entity machine is
          rtc_valid : in std_logic := '0';
          rtc_bcd : in unsigned(55 downto 0) := (others => '0');
          model_id_override : in unsigned(7 downto 0) := x"00";
+         -- No CRT scan-line emulation (VIC-IV PALEMU) whatever $D054.5 says
+         palemu_disable : in std_logic := '0';
          dipsw : in std_logic_vector(4 downto 0) := (others => '0');
          sw : in std_logic_vector(15 downto 0);
          btn : in std_logic_vector(4 downto 0);
@@ -1396,6 +1398,7 @@ begin
       pixelclock      => pixelclock,
       cpuclock        => cpuclock,
       all_pause => all_pause,
+      palemu_disable => palemu_disable,
 
       dd00_bits => dd00_bits,
       upscale_enable => upscale_enable,
