@@ -46,6 +46,8 @@ entity gs4510 is
     -- expansion RAM controller's cache line). Boards whose expansion RAM
     -- controller is not coherent enough for it can start with it off.
     slow_cache_default : std_logic := '1';
+    -- Power-on value of $D7FE.4 (attic RAM in SDRAM rather than HyperRAM)
+    sdram_default : std_logic := '0';
     target : mega65_target_t := mega65r2);
   port (
     mathclock : in std_logic;
@@ -292,7 +294,7 @@ end entity gs4510;
 
 architecture Behavioural of gs4510 is
 
-  signal sdram_t_or_hyperram_f_int : std_logic := '0';
+  signal sdram_t_or_hyperram_f_int : std_logic := sdram_default;
   signal sdram_slow_clock_int : std_logic := '0';
 
   signal f_rdata : std_logic := '1';

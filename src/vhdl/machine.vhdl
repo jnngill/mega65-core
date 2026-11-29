@@ -70,7 +70,9 @@ entity machine is
            with_touch : boolean := true;
            with_real_floppy : boolean := true;
            -- Power-on value of the CPU attic RAM line cache ($D7FE.2)
-           slow_cache_default : std_logic := '1'
+           slow_cache_default : std_logic := '1';
+           -- Power-on value of $D7FE.4 (attic RAM in SDRAM)
+           sdram_default : std_logic := '0'
            );
   Port ( pixelclock : in STD_LOGIC;
          cpuclock : in std_logic;
@@ -1138,7 +1140,8 @@ begin
 
   cpu0: entity work.gs4510
     generic map(target => target,
-                slow_cache_default => slow_cache_default)
+                slow_cache_default => slow_cache_default,
+                sdram_default => sdram_default)
     port map(
       phi_1mhz => phi_1mhz,
       phi_2mhz => phi_2mhz,
