@@ -396,7 +396,11 @@ begin  -- behavioural
                            when x"076" => km_index := 63;
 
                            -- Column 8:
-                           when x"07E" => km_index := 64; -- NO SCRL
+                           -- MiSTer: Scroll Lock, F12 and Print Screen are
+                           -- taken by the MiSTer framework (keyboard emulation
+                           -- mode, OSD, screenshot), so NO SCROLL, F13/F14 and
+                           -- ESC are also on End, F10 and Page Down.
+                           when x"07E" | x"169" => km_index := 64; -- NO SCRL (End)
                            when x"00D" => km_index := 65; -- TAB
                            when x"011" => km_index := 66; -- ALT
                            when x"111" => km_index := 66; -- ALTGr
@@ -408,8 +412,8 @@ begin  -- behavioural
                              end if;
                            when x"001" => km_index := 68; -- F9/10
                            when x"078" => km_index := 69; -- F11/F12
-                           when x"007" => km_index := 70; --F13/F14 (F12)
-                           when x"112" => km_index := 71; -- ESC (PrtScr)
+                           when x"007" | x"009" => km_index := 70; --F13/F14 (F12, F10)
+                           when x"112" | x"17A" => km_index := 71; -- ESC (PrtScr, Page Down)
                                           
                            when others => null;
                          end case;
