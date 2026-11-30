@@ -2286,7 +2286,87 @@ resetmemmap:
 ;;         ========================
 !src "keyboard.asm"
 
+;; MiSTer: keep the utility menu.
+;; The utilities live in colour RAM from $0850 and the MEGA65 ROM, BASIC 65
+;; (80x50 screen) and many programs overwrite it; on the real machine they
+;; only come back at power on, when the bitstream reloads colour RAM. Here a
+;; copy of colour RAM $0800-$7FFF is kept in attic RAM at $8FF0800, taken on
+;; the first boot after the core is loaded, and put back when the utility
+;; menu is entered and the list in colour RAM is gone.
+;; util_backed_up is in hypervisor RAM, which is only reloaded with the core.
+util_backed_up: !8 0
+
+util_backup:
+        lda util_backed_up
+        bne ub_done
+        jsr utillist_rewind
+        jsr utillist_validity_check
+        bcc ub_done
+        ldx #<util_backup_dmalist
+        lda #>util_backup_dmalist
+        jsr util_dma
+        lda #1
+        sta util_backed_up
+ub_done:
+        rts
+
+util_restore:
+        jsr utillist_rewind
+        jsr utillist_validity_check
+        bcs ur_done
+        ;; is there a good copy in attic RAM? ($8FF0850)
+        lda #<$0850
+        sta <zptempv32
+        lda #>$0850
+        sta <(zptempv32+1)
+        lda #$ff
+        sta <(zptempv32+2)
+        lda #$08
+        sta <(zptempv32+3)
+        jsr utillist_validity_check
+        bcc ur_done
+        ldx #<util_restore_dmalist
+        lda #>util_restore_dmalist
+        jsr util_dma
+ur_done:
+        rts
+
+        ;; DMA list at A:X (hypervisor ROM, so list MB/bank = $FF)
+util_dma:
+        sta $d701
+        lda #$ff
+        sta $d702
+        sta $d704
+        stx $d705       ;; Trigger enhanced DMA
+        rts
+
+util_backup_dmalist:
+        !8 $0A          ;; F018A
+        !8 $80,$FF      ;; from $FFxxxxx (colour RAM $FF80800)
+        !8 $81,$8F      ;; to $8Fxxxxx (attic $8FF0800)
+        !8 $00
+        !8 $00          ;; copy, last request
+        !16 $7800
+        !16 $0800
+        !8 $08
+        !16 $0800
+        !8 $0F
+        !16 $0000
+util_restore_dmalist:
+        !8 $0A
+        !8 $80,$8F      ;; from attic $8FF0800
+        !8 $81,$FF      ;; to colour RAM $FF80800
+        !8 $00
+        !8 $00
+        !16 $7800
+        !16 $0800
+        !8 $0F
+        !16 $0800
+        !8 $08
+        !16 $0000
+
 utility_menu_check:
+        jsr util_backup
         lda buckykey_status
         cmp #$20 ;; NO-SCROLL
         beq @startFlashMenu
@@ -2624,6 +2704,9 @@ utility_menu:
 
         ;; Disable digital audio when utility menu
         jsr safe_video_mode
+
+        ;; MiSTer: put the utilities back in colour RAM if they were overwritten
+        jsr util_restore
 
         ;; Display GIT commit again, so that it's easy to check commit of a build
         ldx #<msg_gitcommit
