@@ -72,6 +72,9 @@ entity machine is
            with_buffered_uart : boolean := true;
            with_touch : boolean := true;
            with_real_floppy : boolean := true;
+           -- Build the Ethernet controller even for targets that have no
+           -- PHY of their own (a virtual PHY outside the machine feeds it)
+           with_ethernet : boolean := false;
            -- Power-on value of the CPU attic RAM line cache ($D7FE.2)
            slow_cache_default : std_logic := '1';
            -- Power-on value of $D7FE.4 (attic RAM in SDRAM)
@@ -1683,7 +1686,8 @@ begin
                   num_eth_rx_buffers => num_eth_rx_buffers,
                   with_buffered_uart => with_buffered_uart,
                   with_touch => with_touch,
-                  with_real_floppy => with_real_floppy
+                  with_real_floppy => with_real_floppy,
+                  with_ethernet => with_ethernet
 )
     port map (
       ext_disk0_mounted => ext_disk0_mounted,

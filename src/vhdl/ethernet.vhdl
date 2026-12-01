@@ -1366,7 +1366,14 @@ begin  -- behavioural
           -- @IO:GS $D6E3 ETH:TXSZMSB TX Packet size (high byte)
           -- $D6E3.4-7 ETH:DBGRXBFLGS occupancy state of RX buffers 0 to 3 (read only) (DEBUG ONLY. DEPRECATED. WILL be replaced)
           when x"3" =>
-            fastio_rdata(7 downto 4) <= eth_rx_buffer_inuse(3 downto 0);
+            -- (fewer than four buffers: the missing ones read as free)
+            for i in 0 to 3 loop
+              if i < num_buffers then
+                fastio_rdata(4 + i) <= eth_rx_buffer_inuse(i);
+              else
+                fastio_rdata(4 + i) <= '0';
+              end if;
+            end loop;
             fastio_rdata(3 downto 0) <= eth_tx_size(11 downto 8);
           -- $D6E4 ETH:RXBUFCOUNT Returns number of ethernet RX buffers on this system (read only) 
           when x"4"  =>

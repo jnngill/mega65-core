@@ -12,7 +12,8 @@ entity iomapper is
             num_eth_rx_buffers : integer := 4;
             with_buffered_uart : boolean := true;
             with_touch : boolean := true;
-            with_real_floppy : boolean := true
+            with_real_floppy : boolean := true;
+            with_ethernet : boolean := false
              );
   port (cpuclock : in std_logic;
         clock200mhz : in std_logic;
@@ -1211,7 +1212,7 @@ begin
     end generate;
 
 
-  eth0: if target /= megaphoner4 and target /= qmtecha100t and target /= qmtecha200t and target /= qmtechk325t and target /= wukong generate
+  eth0: if with_ethernet or (target /= megaphoner4 and target /= qmtecha100t and target /= qmtecha200t and target /= qmtechk325t and target /= wukong) generate
     ethernet0 : entity work.ethernet
       generic map (
         num_buffers => num_eth_rx_buffers
