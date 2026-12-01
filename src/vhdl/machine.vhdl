@@ -247,6 +247,8 @@ entity machine is
          fb_potx : in std_logic;
          fb_poty : in std_logic;
          pot_drain : buffer std_logic := '1';
+         -- 1 MHz (NTSC) tick that times the POT sampling, for emulated paddles/mice
+         phi_1mhz_ntsc_tick : out std_logic := '0';
          pot_via_iec : buffer std_logic := '1';
 
         fa_left_drain_n : out std_logic;
@@ -893,6 +895,8 @@ architecture Behavioral of machine is
   signal v400_mode : std_logic;
 
 begin
+
+  phi_1mhz_ntsc_tick <= phi_1mhz_ntsc;
 
   lcd_dataenable <= lcd_dataenable_internal;
   hdmi_dataenable <= hdmi_dataenable_internal;
