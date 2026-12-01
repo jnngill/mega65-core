@@ -173,6 +173,10 @@ architecture behavioural of c65uart is
   signal rx_buffer : std_logic_vector(7 downto 0);
   signal rx_in_progress : std_logic := '0';
   signal rx_bits_remaining : integer range 0 to 8;
+  -- RX has its own bit timer, restarted by each start bit, so that it
+  -- samples in the middle of the bits (fine ticks, as reg_tick_countdown)
+  signal rx_countdown : unsigned(15 downto 0) := (others => '0');
+  signal rx_check_start : std_logic := '0';
   signal rx_stop_bit_got : std_logic := '0';
   signal rx_clear_flags : std_logic := '0';
 
@@ -440,7 +444,8 @@ begin  -- behavioural
         portl_internal(7) <= '0';
       end if;
 
-      reg_data_rx_drive <= reg_data_rx;
+      -- (the received byte is written to reg_data_rx_driver in the pixelclock domain)
+      reg_data_rx_drive <= reg_data_rx_driver;
 
       widget_disable <= not widget_enable_internal;
       ps2_disable <= not ps2_enable_internal;
@@ -1001,14 +1006,12 @@ begin  -- behavioural
         -- Here we have a clock tick that is 7.09375MHz/reg_divisor
         -- (or 81MHz/reg_divisor if clock709375 is not asserted).
         -- So we now have a clock which is the target baud rate.
-        -- XXX We should adjust our timing position to try to match the phase
-        -- of the sender, but we aren't doing that right now. Instead, we will
-        -- use the simple consensus filtered RX signal, and just read it.
+        -- (TX only: RX has its own bit timer, below.)
 
         -- Progress TX state machine
         uart_tx <= '1';
         if tx_in_progress = '0' and reg_status6_tx_empty='0' and reg_ctrl7_tx_enable='1' then
-          -- Sent stop bit
+          -- Send start bit
           uart_tx <= '0';
           tx_in_progress <= '1';
           tx_bits_to_send <= 8 - to_integer(reg_ctrl23_char_length_deduct);
@@ -1021,9 +1024,9 @@ begin  -- behavioural
             tx_buffer(6 downto 0) <= tx_buffer(7 downto 1);
             tx_bits_to_send <= tx_bits_to_send - 1;
           else
-            -- Stop bit
+            -- Stop bit (the line idles high, so the stop bit is 1)
             -- XXX We don't support parity
-            uart_tx <= '0';
+            uart_tx <= '1';
             tx_stop_bit_sent <= '1';
           end if;
           if tx_stop_bit_sent = '1' then
@@ -1032,31 +1035,44 @@ begin  -- behavioural
           end if;
         end if;
 
-        -- Progress RX state machine
+      end if;
+
+      -- RX state machine, on its own bit timer: a start bit (falling edge of
+      -- the filtered line) restarts it half a bit later, at the middle of the
+      -- start bit, and from there it samples once a bit.
+      if fine_tick='1' then
         if rx_in_progress='0' then
-          -- Not yet receiving a byte, so see if we see something interesting
           if filtered_rx='0' and reg_ctrl6_rx_enable='1' then
-            -- Start bit
             rx_buffer <= (others => '1');
             rx_in_progress <= '1';
+            rx_check_start <= '1';
+            rx_countdown <= '0' & reg_divisor(15 downto 1);
             rx_bits_remaining <= 8 - to_integer(reg_ctrl23_char_length_deduct);
           end if;
+        elsif rx_countdown /= 0 then
+          rx_countdown <= rx_countdown - 1;
         else
-          -- Receiving data, parity and/or stop bit
-          if rx_bits_remaining > 0 then
+          rx_countdown <= reg_divisor;
+          if rx_check_start='1' then
+            -- Middle of the start bit: still low, or it was a glitch
+            rx_check_start <= '0';
+            if filtered_rx='1' then
+              rx_in_progress <= '0';
+            end if;
+          elsif rx_bits_remaining > 0 then
             -- Receive next bit
             rx_buffer(6 downto 0) <= rx_buffer(7 downto 1);
             rx_buffer(7) <= filtered_rx;
             rx_bits_remaining <= rx_bits_remaining - 1;
           else
-            -- Receive stop bit (or parity when we support it)
+            -- Stop bit (or parity when we support it)
             rx_in_progress <= '0';
-            -- Stop bit:
-            if filtered_rx='0' then
+            if filtered_rx='1' then
               -- Received byte
-              reg_status0_rx_full <= '1';
               if reg_status0_rx_full = '1' then
+                reg_status1_rx_overrun <= '1';
               end if;
+              reg_status0_rx_full <= '1';
               -- Allow short bytes
               case reg_ctrl23_char_length_deduct is
                 when "01" => reg_data_rx_driver(6 downto 0) <= rx_buffer(7 downto 1);
