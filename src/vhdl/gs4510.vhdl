@@ -582,6 +582,12 @@ architecture Behavioural of gs4510 is
   -- DMAgic registers
   signal dmagic_list_counter : integer range 0 to 12;
   signal dmagic_first_read : std_logic := '0';
+  -- Address (and IO visibility) of the byte read by the last DMAgicCopyRead.
+  -- The copy reads one byte ahead, so when that byte is the one being
+  -- written in the following DMAgicCopyWrite (destination = source + 1),
+  -- the value read is stale and the byte being written is used instead.
+  signal dmagic_read_addr : unsigned(27 downto 0) := (others => '0');
+  signal dmagic_read_io : std_logic := '0';
   signal reg_dmagic_addr : unsigned(27 downto 0) := x"0000000";
   signal dma_inline : std_logic := '0';
   signal reg_dmagic_withio : std_logic := '0';
@@ -6363,6 +6369,8 @@ begin
                 state <= VDCRead;
               end if;
             when DMAgicCopyRead =>
+              dmagic_read_addr <= dmagic_src_addr(35 downto 8);
+              dmagic_read_io <= dmagic_src_io;
                                         -- We can't write a value the immediate cycle we read it, so
                                         -- we need to read one byte ahead, so that we have a 1 byte buffer
                                         -- and can read or write on every cycle.
@@ -6566,7 +6574,18 @@ begin
                 dmagic_first_read <= '0';
               end if;
 
-              reg_t <= memory_read_value;
+              -- If this cycle writes (see DMAgicCopyWrite in the memory
+              -- access process) the byte that was just read, the read saw the
+              -- old value: forward the byte being written, as a byte-by-byte
+              -- copy would have read it.
+              if dmagic_first_read = '0'
+                and ((reg_t /= reg_dmagic_transparent_value) or (reg_dmagic_use_transparent_value='0'))
+                and dmagic_read_addr = dmagic_dest_addr(35 downto 8)
+                and dmagic_read_io = dmagic_dest_io then
+                reg_t <= reg_t;
+              else
+                reg_t <= memory_read_value;
+              end if;
 
               -- Set IO visibility for source
               cpuport_value(0) <= dmagic_src_io;
