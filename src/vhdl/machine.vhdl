@@ -462,6 +462,8 @@ entity machine is
          model_id_override : in unsigned(7 downto 0) := x"00";
          -- No CRT scan-line emulation (VIC-IV PALEMU) whatever $D054.5 says
          palemu_disable : in std_logic := '0';
+         -- Video standard the hypervisor sets on reset: 1 = NTSC, 0 = PAL
+         video_ntsc : in std_logic := '1';
          dipsw : in std_logic_vector(4 downto 0) := (others => '0');
          sw : in std_logic_vector(15 downto 0);
          btn : in std_logic_vector(4 downto 0);
@@ -1411,6 +1413,7 @@ begin
       cpuclock        => cpuclock,
       all_pause => all_pause,
       palemu_disable => palemu_disable,
+      video_ntsc => video_ntsc,
 
       dd00_bits => dd00_bits,
       upscale_enable => upscale_enable,

@@ -61,6 +61,9 @@ entity viciv is
     all_pause : in std_logic;
     -- Board override: no CRT scan-line emulation whatever $D054.5 says
     palemu_disable : in std_logic := '0';
+    -- Board video standard: 1 = NTSC, 0 = PAL. The hypervisor's writes to
+    -- $D06F (the mode it sets on reset) take bit 7 from here instead.
+    video_ntsc : in std_logic := '1';
 
     hypervisor_mode : in std_logic;
 
@@ -291,6 +294,7 @@ architecture Behavioral of viciv is
 
   -- Select which of the four video modes to use at any point in time.
   signal vicii_ntsc : std_logic := '1';
+  signal d06f_wdata : std_logic_vector(7 downto 0);
   signal vga60_select_internal : std_logic := '0';
 
   -- Video mode definition
@@ -1100,6 +1104,10 @@ architecture Behavioral of viciv is
   signal bug_compat_vic_iii_d016_delta : integer := 2;
 
 begin
+
+  -- $D06F as written, with PAL/NTSC from the board when the hypervisor writes it
+  d06f_wdata <= video_ntsc & fastio_wdata(6 downto 0) when hypervisor_mode='1' else fastio_wdata;
+
 
   rasterbuffer1: entity work.ram18x2k
     port map (
@@ -2834,16 +2842,16 @@ begin
           vicii_sprite_pointer_address(23 downto 16) <= unsigned(fastio_wdata);
         elsif register_number=111 then
           -- @IO:GS $D06F.5-0 VIC-IV:RASLINE0 first VIC-II raster line
-          vicii_first_raster(5 downto 0) <= unsigned(fastio_wdata(5 downto 0));
+          vicii_first_raster(5 downto 0) <= unsigned(d06f_wdata(5 downto 0));
           -- @IO:GS $D06F.6 VIC-IV:VGAHDTV Select more VGA-compatible mode if set, instead of HDMI/HDTV VIC-II cycle-exact frame timing. May help to produce a functional display on older VGA monitors.
           -- @IO:GS $D06F.7 VIC-IV:PALNTSC NTSC emulation mode (max raster = 262)
-          vicii_ntsc <= fastio_wdata(7);
-          pal50_select <= not fastio_wdata(7);
-          vga60_select <= fastio_wdata(6);
-          vga60_select_internal <= fastio_wdata(6);
+          vicii_ntsc <= d06f_wdata(7);
+          pal50_select <= not d06f_wdata(7);
+          vga60_select <= d06f_wdata(6);
+          vga60_select_internal <= d06f_wdata(6);
           -- Make sure that matrix
           -- mode display isn't jiggly
-          if fastio_wdata(7)='1' then
+          if d06f_wdata(7)='1' then
             reg_xcounter_delay <= 1;
             reg_alpha_delay <= x"1";
           else
@@ -2858,8 +2866,8 @@ begin
             viciv_single_side_border_width_touched <= '1';
           end if;
 
-          if vicii_ntsc /= fastio_wdata(7) or vga60_select_internal /= fastio_wdata(6) then
-            case fastio_wdata(7 downto 6) is
+          if vicii_ntsc /= d06f_wdata(7) or vga60_select_internal /= d06f_wdata(6) then
+            case d06f_wdata(7 downto 6) is
               when "00" => -- PAL, 720x576 @ 50Hz
                 sprite_y_adjust <= to_unsigned(0,8);
                 vicii_ycounter_scale_minus_zero <= to_unsigned(2-1,4);
@@ -2867,7 +2875,7 @@ begin
                 -- VSYNC is negative for 50Hz (required for some monitors)
                 hsync_polarity_internal <= '1';
                 vsync_polarity_internal <= '0';
-                if vicii_ntsc /= fastio_wdata(7) then
+                if vicii_ntsc /= d06f_wdata(7) then
                   vicii_first_raster <= to_unsigned(0,9);
                 end if;
               when "01" => -- PAL, 720x576 50Hz, NTSC max raster
@@ -2876,7 +2884,7 @@ begin
                 vicii_max_raster <= ntsc_max_raster;
                 hsync_polarity_internal <= '1';
                 vsync_polarity_internal <= '0';
-                if vicii_ntsc /= fastio_wdata(7) then
+                if vicii_ntsc /= d06f_wdata(7) then
                   vicii_first_raster <= to_unsigned(0,9);
                 end if;
               when "10" => -- NTSC, 720x480 @ 60Hz
@@ -2885,7 +2893,7 @@ begin
                 vicii_max_raster <= ntsc_max_raster;
                 hsync_polarity_internal <= '1';
                 vsync_polarity_internal <= '0';
-                if vicii_ntsc /= fastio_wdata(7) then
+                if vicii_ntsc /= d06f_wdata(7) then
                   vicii_first_raster <= to_unsigned(7,9);
                 end if;
 
@@ -2896,7 +2904,7 @@ begin
                 vicii_max_raster <= pal_max_raster;
                 hsync_polarity_internal <= '1';
                 vsync_polarity_internal <= '0';
-                if vicii_ntsc /= fastio_wdata(7) then
+                if vicii_ntsc /= d06f_wdata(7) then
                   vicii_first_raster <= to_unsigned(7,9);
                 end if;
               when others => -- Default to NTSC 800x600 60Hz
@@ -2904,7 +2912,7 @@ begin
                 vicii_ycounter_scale_minus_zero <= to_unsigned(2-1,4);
                 hsync_polarity_internal <= '1';
                 vsync_polarity_internal <= '0';
-                if vicii_ntsc /= fastio_wdata(7) then
+                if vicii_ntsc /= d06f_wdata(7) then
                   vicii_first_raster <= to_unsigned(7,9);
                 end if;
             end case;
