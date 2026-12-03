@@ -1571,18 +1571,26 @@ architecture Behavioural of gs4510 is
   function resolve_vdc_to_viciv_address(vdc_address : unsigned(15 downto 0))
     return unsigned is
 
-    variable line : integer;
-    variable col : integer;
-    variable viciv_line : integer;
-    variable viciv_line_off : integer;
+    -- line = address / 80 as a multiplication by 2**22/80 (52429), exact
+    -- for every 16-bit address, and col = address - line * 80: the same
+    -- result as the / and mod operators, which synthesise to slow ripple
+    -- dividers (the slowest path of the CPU on the MiSTer port).
+    variable prod : unsigned(31 downto 0);
+    variable line : unsigned(9 downto 0);
+    variable col : unsigned(15 downto 0);
+    variable viciv_line : unsigned(15 downto 0);
+    variable viciv_line_off : unsigned(15 downto 0);
   begin  -- resolve_vdc_to_viciv_address
 
-    line := to_integer(vdc_address) / 80;
-    col := to_integer(vdc_address) mod 80;
-    viciv_line := line / 8;
-    viciv_line_off :=(viciv_line * 640) + (line mod 8) + (col * 8);
+    prod := vdc_address * to_unsigned(52429, 16);
+    line := prod(31 downto 22);
+    col := vdc_address - resize(line * to_unsigned(80, 7), 16);
+    viciv_line := resize(line(9 downto 3), 16);
+    viciv_line_off := resize(viciv_line * to_unsigned(640, 10), 16)
+                      + resize(line(2 downto 0), 16)
+                      + (col(12 downto 0) & "000");
 
-    return to_unsigned(viciv_line_off, 16);
+    return viciv_line_off;
   end resolve_vdc_to_viciv_address;
 
 begin
