@@ -1157,6 +1157,17 @@ l_drpt_fail:
         +Checkpoint "=== Checking Partition #4 at $01EE"
         jsr dos_consider_partition_entry
 
+        ;; MiSTer: the configuration sector lives in sector 1 of the card,
+        ;; but the hypervisor only applied it when it found a MEGA65 system
+        ;; partition (type $41). SD images made for MiSTer often have none,
+        ;; so without one apply it anyway (syspart_configsector_apply checks
+        ;; its version first).
+        lda syspart_present
+        bne +
+        jsr syspart_configsector_read
+        bcc +
+        jsr syspart_configsector_apply
++
         lda #0
         sta dos_error_code
         sec

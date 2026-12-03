@@ -199,8 +199,11 @@ spi2_loop:
         jsr printmessage
 
         jsr syspart_configsector_read
-        lda $de0e
-        bpl do_launch_onboarding
+        ;; MiSTer: no onboarding utility (the image has a stub that just
+        ;; resumes booting), so the configuration is applied straight away;
+        ;; otherwise the first boot after loading the core ignored it.
+        ;; lda $de0e
+        ;; bpl do_launch_onboarding
 no_onboarding:
         jsr syspart_configsector_apply
         bcs spo4
@@ -473,6 +476,8 @@ syspart_configsector_apply:
         and #$7f
         sta $dd0e       ; clear CIA2:TOD50
 @skiptod50end:
+        ;; MiSTer: the OSD video standard, if set, wins
+        jsr mister_video_std
 
         ;; Set audio and related options
         lda $de0d

@@ -1610,8 +1610,11 @@ resetdisplay:
         ;; The label here is used so that the syspartition settings can be used to
         ;; change the default video mode on reset.
 pal_ntsc_minus_1:
-        lda #$80
+        ;; MiSTer: PAL by default (was $80, NTSC), as the MEGA65 is set up
+        ;; when it leaves the factory
+        lda #$00
         sta $d06f
+        jsr mister_video_std
 
         ;; disable test pattern and various other strange video things that might be hanging around
         lda #$80
@@ -2693,9 +2696,43 @@ safe_video_mode:
         ;; No digital audio, just pure DVI
         lda #$02
         sta $d61a
-        ;; NTSC
+        ;; MiSTer: the video mode is left as it is. On the MEGA65 this forces
+        ;; NTSC so the utility/flash menu shows on any monitor; on MiSTer the
+        ;; scaler takes both, and forcing NTSC left the machine in NTSC after
+        ;; the menu.
+        ;; lda #$80
+        ;; sta $d06f
+        rts
+
+;; MiSTer: OSD "Video standard", in $D69D bits 7-6 (the DIP switch register;
+;; those bits have no DIP switches on this target): %00 = MEGA65 setting
+;; (configuration sector, else the default), %01 = PAL, %10 = NTSC.
+;; Called after the default mode is set and after the configuration sector is
+;; applied. Also sets the CIA TOD 50/60 Hz flags from the resulting mode.
+mister_video_std:
+        ldx $d058               ;; $D058 is reset by $D06F writes
+        lda $d69d
+        and #$c0
+        beq mvs_tod
+        cmp #$40
+        bne mvs_ntsc
         lda #$80
-        sta $d06f
+        trb $d06f               ;; PAL
+        bra mvs_tod
+mvs_ntsc:
+        lda #$80
+        tsb $d06f               ;; NTSC
+mvs_tod:
+        stx $d058
+        lda #$80
+        bit $d06f
+        bmi mvs_60
+        tsb $dc0e               ;; TOD at 50 Hz
+        tsb $dd0e
+        rts
+mvs_60:
+        trb $dc0e               ;; TOD at 60 Hz
+        trb $dd0e
         rts
 
 utility_menu:
