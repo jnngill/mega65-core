@@ -458,6 +458,9 @@ entity machine is
          -- No CRT scan-line emulation (VIC-IV PALEMU) whatever $D054.5 says
          palemu_disable : in std_logic := '0';
          dipsw : in std_logic_vector(4 downto 0) := (others => '0');
+         -- MiSTer: options from the OSD, seen by the hypervisor in $D69D
+         -- bits 7-4 (on targets without DIP switches there)
+         mister_opts : in std_logic_vector(7 downto 4) := (others => '0');
          sw : in std_logic_vector(15 downto 0);
          btn : in std_logic_vector(4 downto 0);
 
@@ -922,7 +925,7 @@ begin
       if target = mega65r5 or target = mega65r6 then
         dipsw_int <= dipsw_read;
       else
-        dipsw_int(7 downto 4) <= (others => '0');
+        dipsw_int(7 downto 4) <= mister_opts;
         dipsw_int(3 downto 0) <= dipsw(3 downto 0);
       end if;
 
