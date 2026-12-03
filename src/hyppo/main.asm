@@ -2708,7 +2708,9 @@ safe_video_mode:
 ;; those bits have no DIP switches on this target): %00 = MEGA65 setting
 ;; (configuration sector, else the default), %01 = PAL, %10 = NTSC.
 ;; Called after the default mode is set and after the configuration sector is
-;; applied. Also sets the CIA TOD 50/60 Hz flags from the resulting mode.
+;; applied. Also sets the CIA TOD 50/60 Hz flags and the sprite Y adjustment
+;; ($D072) from the resulting mode: the VIC-IV only sets $D072 when the mode
+;; changes, so a value left over from an earlier session survived a reset.
 mister_video_std:
         ldx $d058               ;; $D058 is reset by $D06F writes
         lda $d69d
@@ -2729,10 +2731,14 @@ mvs_tod:
         bmi mvs_60
         tsb $dc0e               ;; TOD at 50 Hz
         tsb $dd0e
+        lda #0                  ;; sprite Y adjust for PAL
+        sta $d072
         rts
 mvs_60:
         trb $dc0e               ;; TOD at 60 Hz
         trb $dd0e
+        lda #24                 ;; sprite Y adjust for NTSC
+        sta $d072
         rts
 
 utility_menu:
