@@ -1119,6 +1119,7 @@ begin  -- behavioural
            ) is
     variable temp_cmd : unsigned(7 downto 0);
     variable ext_disk0_released_v : std_logic;
+    variable ext_disk0_byte_v : unsigned(7 downto 0);
     -- Sector write trigger: which readers just found the target header,
     -- and which rate the write starts at this cycle (if any).
     variable wr_v_edge, wr_d_edge, wr_h_edge : boolean;
@@ -4539,11 +4540,21 @@ begin  -- behavioural
         end if;
         ext_disk0_released_v := '0';
       end if;
-      -- Hyppo writes $D68C-$D68F only when attaching an image to drive 0,
-      -- and clears $D68B.0 only when detaching it.
+      case fastio_addr(1 downto 0) is
+        when "00" => ext_disk0_byte_v := diskimage_sector(7 downto 0);
+        when "01" => ext_disk0_byte_v := diskimage_sector(15 downto 8);
+        when "10" => ext_disk0_byte_v := diskimage_sector(23 downto 16);
+        when others => ext_disk0_byte_v := diskimage_sector(31 downto 24);
+      end case;
+      -- Hyppo writes $D68C-$D68F when attaching an image to drive 0, and
+      -- clears $D68B.0 when detaching it. Only a write that changes them
+      -- counts: returning from the Freezer writes back the whole $D680-$D70F
+      -- block as it was (the external image's sector, drive enabled), and
+      -- that must not take drive 0 away from the external image.
       if ext_disk0_mounted = '1' and ext_disk0_user_ran = '1'
         and fastio_write = '1' and sdcardio_cs = '1' and hypervisor_mode = '1'
-        and (fastio_addr(7 downto 2) = "100011"
+        and ((fastio_addr(7 downto 2) = "100011"
+              and fastio_wdata /= ext_disk0_byte_v)
              or (fastio_addr(7 downto 0) = x"8B" and fastio_wdata(0) = '0')) then
         ext_disk0_released_v := '1';
       end if;
