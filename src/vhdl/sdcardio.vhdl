@@ -1361,6 +1361,9 @@ begin  -- behavioural
             fastio_rdata(1) <= viciii_iomode(1);
             fastio_rdata(2) <= virtualise_f011_drive0;
             fastio_rdata(3) <= virtualise_f011_drive1;
+            -- @IO:GS $D68A.4 SD:EXTD0 (read only) Set while drive 0 holds an external disk image (e.g. a D81 mounted from the MiSTer menu) that hyppo has not replaced
+            fastio_rdata(4) <= ext_disk0_mounted and not ext_disk0_released;
+            fastio_rdata(5) <= '0';
 
             fastio_rdata(6) <= f011_d64_disk;
             fastio_rdata(7) <= f011_d64_disk2;

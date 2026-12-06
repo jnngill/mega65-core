@@ -89,6 +89,14 @@ unfreeze_next_region:
 
         ;; Fix mounted D81, in case it has moved on the SD card since program was frozen
 
+        ;; An external disk image in drive 0 (a D81 mounted from the MiSTer menu,
+        ;; $D68A.4) is like a disk in the real drive: hyppo's process descriptor
+        ;; still names the image it attached itself, so re-attaching that would
+        ;; take the external disk out of the drive. Leave drive 0 as it is.
+        lda $d68a
+        and #$10
+        bne handle_drive1
+
         ;; 1a. Check image0 flags
         ; first we check if we should mount
         lda currenttask_d81_image0_flags
